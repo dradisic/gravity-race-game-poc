@@ -1,0 +1,177 @@
+[gd_scene load_steps=20 format=3 uid="uid://b1ov6maija24i"]
+
+[ext_resource type="PackedScene" uid="uid://c5vnqj5uf4rrv" path="res://scenes/Car.tscn" id="1"]
+[ext_resource type="PhysicsMaterial" uid="uid://btwnibrr45m2c" path="res://materials/mat_road.tres" id="2"]
+[ext_resource type="Script" uid="uid://baomqr6w5wkkw" path="res://scripts/FollowCam.gd" id="3"]
+[ext_resource type="Script" uid="uid://dpvjwm0g5f6cd" path="res://scripts/SpeedHUD.gd" id="4"]
+
+[sub_resource type="BoxShape3D" id="1"]
+size = Vector3(30, 2, 160)
+
+[sub_resource type="StandardMaterial3D" id="3"]
+albedo_color = Color(0.270588, 0.313725, 0.368627, 1)
+
+[sub_resource type="BoxMesh" id="2"]
+size = Vector3(30, 2, 160)
+
+[sub_resource type="StandardMaterial3D" id="15"]
+albedo_color = Color(1, 0.95, 0.2, 1)
+emission_enabled = true
+emission = Color(1, 0.8, 0.2, 1)
+emission_energy_multiplier = 1.5
+
+[sub_resource type="PlaneMesh" id="14"]
+size = Vector2(2, 160)
+
+[sub_resource type="BoxShape3D" id="6"]
+size = Vector3(2, 4, 160)
+
+[sub_resource type="BoxMesh" id="7"]
+size = Vector3(2, 4, 160)
+
+[sub_resource type="BoxShape3D" id="8"]
+size = Vector3(30, 4, 4)
+
+[sub_resource type="BoxMesh" id="9"]
+size = Vector3(30, 4, 4)
+
+[sub_resource type="BoxShape3D" id="4"]
+size = Vector3(40, 1, 200)
+
+[sub_resource type="BoxMesh" id="5"]
+size = Vector3(40, 1, 200)
+
+[sub_resource type="BoxShape3D" id="10"]
+size = Vector3(2, 4, 200)
+
+[sub_resource type="BoxMesh" id="11"]
+size = Vector3(2, 4, 200)
+
+[sub_resource type="BoxShape3D" id="12"]
+size = Vector3(40, 4, 4)
+
+[sub_resource type="BoxMesh" id="13"]
+size = Vector3(40, 4, 4)
+
+[node name="TestSlope" type="Node3D"]
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.707107, 0.541675, -0.454519, 0, 0.642788, 0.766044, 0.707107, -0.541675, 0.454519, 0, 0, 0)
+light_energy = 1.4
+
+[node name="Slope" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.978148, 0.207912, 0, -0.207912, 0.978148, 0, 0.5, 0)
+physics_material_override = ExtResource("2")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Slope"]
+shape = SubResource("1")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Slope"]
+material_override = SubResource("3")
+mesh = SubResource("2")
+
+[node name="CenterLine" type="MeshInstance3D" parent="Slope"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 1.05, 0)
+material_override = SubResource("15")
+mesh = SubResource("14")
+
+[node name="LeftWall" type="StaticBody3D" parent="Slope"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 2, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Slope/LeftWall"]
+shape = SubResource("6")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Slope/LeftWall"]
+material_override = SubResource("3")
+mesh = SubResource("7")
+
+[node name="RightWall" type="StaticBody3D" parent="Slope"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 2, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Slope/RightWall"]
+shape = SubResource("6")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Slope/RightWall"]
+material_override = SubResource("3")
+mesh = SubResource("7")
+
+[node name="BackWall" type="StaticBody3D" parent="Slope"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 82)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Slope/BackWall"]
+shape = SubResource("8")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Slope/BackWall"]
+material_override = SubResource("3")
+mesh = SubResource("9")
+
+[node name="Car" parent="." instance=ExtResource("1")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 16, 70)
+
+[node name="CatchPlane" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -18, -160)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CatchPlane"]
+shape = SubResource("4")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="CatchPlane"]
+material_override = SubResource("3")
+mesh = SubResource("5")
+
+[node name="CatchLeftWall" type="StaticBody3D" parent="CatchPlane"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 2, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CatchPlane/CatchLeftWall"]
+shape = SubResource("10")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="CatchPlane/CatchLeftWall"]
+material_override = SubResource("3")
+mesh = SubResource("11")
+
+[node name="CatchRightWall" type="StaticBody3D" parent="CatchPlane"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17, 2, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CatchPlane/CatchRightWall"]
+shape = SubResource("10")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="CatchPlane/CatchRightWall"]
+material_override = SubResource("3")
+mesh = SubResource("11")
+
+[node name="CatchEndWall" type="StaticBody3D" parent="CatchPlane"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -100)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CatchPlane/CatchEndWall"]
+shape = SubResource("12")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="CatchPlane/CatchEndWall"]
+material_override = SubResource("3")
+mesh = SubResource("13")
+
+[node name="CameraRig" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 60)
+script = ExtResource("3")
+target_path = NodePath("../Car")
+
+[node name="SpringArm3D" type="SpringArm3D" parent="CameraRig"]
+collision_mask = 0
+spring_length = 6.0
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig/SpringArm3D"]
+current = true
+
+[node name="SpeedHUD" type="CanvasLayer" parent="."]
+script = ExtResource("4")
+car_path = NodePath("../Car")
+
+[node name="SpeedLabel" type="Label" parent="SpeedHUD"]
+offset_left = 16.0
+offset_top = 16.0
+text = "0.0 m/s"
+vertical_alignment = 1
+
+[node name="HintLabel" type="Label" parent="SpeedHUD"]
+modulate = Color(1, 1, 1, 0.75)
+offset_left = 16.0
+offset_top = 68.0
+text = "Press B to toggle handbrake"

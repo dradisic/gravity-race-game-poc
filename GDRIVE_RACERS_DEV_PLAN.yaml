@@ -1,0 +1,282 @@
+
+title: G-Drive Racers – Initial Game System Plan
+version: 1.0
+engine: Godot 4.x
+language: GDScript
+audience: GPT-5 Codex (development-ready planning spec)
+last_updated: 2025-09-27
+
+checklist:
+  - "Establish physics baseline and a tiny downhill test scene."
+  - "Implement a single RigidBody3D car with a Vehicle Physics/System wrapper."
+  - "Project gravity onto surfaces for downhill propulsion; no engine or throttle."
+  - "Add G-Drive abilities (dash, pull, grip) powered by Element 115 pickups."
+  - "Introduce Zero-G/Gravity Fields via Area3D to override gravity vectors."
+  - "Add air-tricks, scoring, checkpoints/respawn; then obstacles and split‑screen."
+
+initial_settings:
+  project_settings:
+    physics/3d/default_gravity: 9.81
+    physics/common/physics_ticks_per_second: 120
+    rendering/limits/use_half_resolution_fxaa: false
+  materials:
+    road_physics_material:
+      friction: 0.6
+      bounce: 0.4
+    car_physics_override:
+      friction: 0.4
+      bounce: 0.2
+  input_map:
+    - { action: ui_left, type: key, keys: [A, Left] }
+    - { action: ui_right, type: key, keys: [D, Right] }
+    - { action: g_dash, type: key, keys: [Shift, X] }
+    - { action: g_pull, type: key, keys: [Space, C] }
+    - { action: g_grip, type: key, keys: [Ctrl, Z] }
+    - { action: reset, type: key, keys: [R, Backspace] }
+
+steps:
+  - id: 0
+    name: Project Bootstrap
+    develop: |
+      • Create Godot project.
+      • Set physics TPS=120, default gravity=9.81.
+      • Create reusable PhysicsMaterials per initial_settings.
+    purpose: "Deterministic, responsive physics foundation and consistent collision feel."
+    integration: "Materials applied to road/barriers and car collider; settings affect all scenes."
+    deliverables: ["project.godot configured", "mat_road.tres", "mat_car_override.tres"]
+
+  - id: 1
+    name: Simplest Playable World
+    develop: |
+      • Scene TestSlope.tscn: StaticBody3D ramp + CollisionShape3D using mat_road.
+      • Camera: SpringArm3D + Camera3D chase.
+      • Basic UI for speed readout.
+    purpose: "Sandbox to validate gravity-only motion and iterate quickly."
+    integration: "Baseline level for all physics tuning and regression checks."
+    deliverables: ["scenes/TestSlope.tscn", "scripts/FollowCam.gd"]
+
+  - id: 2
+    name: RigidBody Component (Car)
+    develop: |
+      • Scene Car.tscn
+        - Root: RigidBody3D (CCD on, custom_integrator=true).
+        - CollisionShape3D (rounded box/capsule).
+        - RayCast3D 'GroundRay' downward.
+        - MeshInstance3D (toy shell placeholder).
+      • Script scripts/CarBody.gd attached to root.
+    purpose: "Single physical body that all forces/abilities act upon."
+    integration: "Acts as the Vehicle component; referenced by cameras, UI, abilities."
+    deliverables: ["scenes/Car.tscn", "scripts/CarBody.gd"]
+
+  - id: 3
+    name: Vehicle Physics/System (Gravity Projection Wrapper)
+    develop: |
+      • Implement movement in _integrate_forces(state) to:
+        - Read floor normal from GroundRay (fallback Vector3.UP).
+        - Compute gravity vector and its surface-parallel component for propulsion.
+        - Apply lateral grip (side-velocity damping) and steer torque.
+        - Apply mild drag and angular damping.
+      • Expose tunables: max_steer, lateral_grip, drag, roll_damping.
+    purpose: "Creates gravity-only propulsion with arcade control and stability."
+    integration: "Forms the core Vehicle Physics/System that other systems call into."
+    code_sample: |
+      # scripts/CarBody.gd (key ideas only)
+      extends RigidBody3D
+      @onready var ground_ray: RayCast3D = $GroundRay
+      const G := ProjectSettings.get_setting("physics/3d/default_gravity")
+      var steer_input := 0.0
+      var max_steer := deg_to_rad(35.0)
+      var lateral_grip := 60.0
+      var drag := 0.02
+      var roll_damping := 0.15
+
+      func _physics_process(_dt):
+          steer_input = Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left")
+
+      func _integrate_forces(state):
+          var n := Vector3.UP
+          if ground_ray.is_colliding():
+              n = ground_ray.get_collision_normal().normalized()
+
+          var g_vec := Vector3.DOWN * G
+          var g_parallel := g_vec - n * g_vec.dot(n)
+          apply_central_force(g_parallel * mass)
+
+          var fwd := -global_transform.basis.z
+          var desired_yaw := max_steer * steer_input
+          var turn_power := clamp(linear_velocity.length() * 0.6, 0.0, 60.0)
+          apply_torque(Vector3.UP * desired_yaw * turn_power)
+
+          var right := global_transform.basis.x
+          var side_v := right.dot(linear_velocity)
+          apply_central_force(-right * side_v * lateral_grip)
+
+          apply_central_force(-linear_velocity * drag)
+          apply_torque(-angular_velocity * roll_damping)
+    deliverables: ["scripts/CarBody.gd updated"]
+
+  - id: 4
+    name: Collision Feel & Bounces
+    develop: |
+      • Apply mat_road to roads/barriers; set car material override to car_physics_override.
+      • Add barriers (StaticBody3D) and test impacts.
+    purpose: "Impacts should bounce instead of stick; keeps momentum fun."
+    integration: "Shared material usage across all levels."
+    deliverables: ["prefabs/Barrier.tscn"]
+
+  - id: 5
+    name: G-Drive Ability System (Element 115)
+    develop: |
+      • Autoload singleton scripts/GDrive.gd to track charges/cooldowns and emit signals.
+      • Implement 3 abilities in CarBody.gd: Gravity Dash, Gravity Pull, Gravity Grip.
+      • Each ability consumes charges; parameters exposed via Resources (Ability115.tres).
+    purpose: "Signature mechanic: use gravity tools instead of brakes."
+    integration: "Car listens to GDrive signals and applies impulses/forces accordingly."
+    code_sample: |
+      # In CarBody.gd
+      func do_g_dash():
+          var fwd := -global_transform.basis.z
+          apply_central_impulse(fwd * mass * 6.0)
+
+      func do_g_pull():
+          var right := global_transform.basis.x
+          var side_v := right.dot(linear_velocity)
+          apply_central_force(-right * abs(side_v) * 80.0)
+
+      func do_g_grip():
+          var prev_grip = lateral_grip
+          lateral_grip = 140.0
+          set_deferred("gravity_scale", 1.3)
+          await get_tree().create_timer(0.9).timeout
+          lateral_grip = prev_grip
+          gravity_scale = 1.0
+    deliverables: ["scripts/GDrive.gd", "resources/Ability115.tres"]
+
+  - id: 6
+    name: Element 115 Pickups
+    develop: |
+      • Pickup115.tscn: Area3D + CollisionShape3D + Mesh; on body enter → add charges in GDrive.
+      • Simple VFX/audio cue.
+    purpose: "Fuel for abilities; introduces route planning."
+    integration: "Drop-in scene for any track; server-authoritative later."
+    deliverables: ["prefabs/Pickup115.tscn"]
+
+  - id: 7
+    name: Zero‑G & Gravity Fields
+    develop: |
+      • GravityField.tscn: Area3D with exported vector and magnitude (and optional falloff).
+      • Car stores override on enter; uses overridden gravity in _integrate_forces; restores on exit.
+    purpose: "Enable Moon/Mars, pulsar tunnels, and high-risk alternate routes."
+    integration: "Level designers place fields; vehicle physics respects them."
+    deliverables: ["prefabs/GravityField.tscn", "scripts/GravityField.gd"]
+
+  - id: 8
+    name: Air‑Tricks & Landing System
+    develop: |
+      • While airborne (GroundRay not colliding), allow X/Y/Z spin inputs and apply angular impulses.
+      • Track trick score and multipliers; compute perfect landing (up dot normal > 0.85 and low angular velocity).
+      • Award brief speed bonus on perfect landing.
+    purpose: "Adds skill ceiling and style scoring; supports achievements (e.g., triple spin)."
+    integration: "Emits events to UI; interacts with Zero‑G sections for alternate paths."
+    deliverables: ["scripts/TrickSystem.gd"]
+
+  - id: 9
+    name: Checkpoints, Respawn, Lap Logic
+    develop: |
+      • Checkpoint.tscn (Area3D, index order).
+      • Respawn if below kill-plane or stuck → to last checkpoint with modest forward speed.
+      • Lap/timer manager with finish detection.
+    purpose: "Robust testing and smooth player recovery."
+    integration: "Core race loop; used by all modes."
+    deliverables: ["prefabs/Checkpoint.tscn", "scripts/LapManager.gd"]
+
+  - id: 10
+    name: Obstacles & Arcade Hazards
+    develop: |
+      • Spinning hammers (AnimatableBody3D), rolling barrels (RigidBody3D spawner), pendulums, bumpers.
+      • Basic power-ups: shield, oil slick, black-hole bomb (short-lived pulling Area3D).
+    purpose: "Party-racer chaos and route denial mechanics."
+    integration: "Reusable prefabs placed per track."
+    deliverables: ["prefabs/Spinner.tscn", "prefabs/RollingBarrel.tscn", "prefabs/Pendulum.tscn"]
+
+  - id: 11
+    name: Cameras & Feel
+    develop: |
+      • Chase cam with velocity-based FOV kick and soft lag.
+      • Impact shake, dash FOV pulse.
+    purpose: "Communicate speed, weight, and impact."
+    integration: "Camera reads car state; no back-coupling into physics."
+    deliverables: ["scripts/ChaseCam.gd"]
+
+  - id: 12
+    name: UI & Debug Tools
+    develop: |
+      • Debug HUD (speed, g-force, ability charges), pause menu, restart.
+      • Toggle to show ground normal and ray-hit visualization.
+    purpose: "Iteration speed and clarity while tuning."
+    integration: "Autoload HUD; subscribes to car and GDrive signals."
+    deliverables: ["ui/DebugHUD.tscn", "scripts/DebugHUD.gd"]
+
+  - id: 13
+    name: Tracks & Themes (First Cups)
+    develop: |
+      • Earth Derby: forest downhill, carnival slope.
+      • Moon Madness: low‑G fields, crater jumps.
+      • Pulsar Speedway: mag rails, gravity tunnels and sideways sections.
+      • Each includes a safe route and at least one high‑risk zero‑G shortcut.
+    purpose: "Content to validate mechanics and progression pacing."
+    integration: "Use pickups, hazards, trick spots, and gravity fields from prior steps."
+    deliverables: ["tracks/Earth_01.tscn", "tracks/Moon_01.tscn", "tracks/Pulsar_01.tscn"]
+
+  - id: 14
+    name: Local Split‑Screen
+    develop: |
+      • Spawn N players; each Camera3D renders to a SubViewport.
+      • Compose to quadrants with SubViewportContainer; per‑player UI.
+      • Map inputs per device (keyboard + controllers).
+    purpose: "Couch multiplayer; aligns with party-racer goals."
+    integration: "GameSession orchestrates players, lap manager, HUDs."
+    deliverables: ["scenes/GameSession.tscn", "scripts/SplitScreen.gd"]
+
+  - id: 15
+    name: Basic AI (Optional Early)
+    develop: |
+      • Path-based AI using splines; simple states: race, avoid, recover.
+      • AI pushes the same CarBody.gd via scripted inputs (no teleports).
+    purpose: "Time trials and single‑player parity for testing."
+    integration: "AI cars share vehicle system; difficulty via parameter sets."
+    deliverables: ["scripts/AIDriver.gd"]
+
+  - id: 16
+    name: Progression & Saves
+    develop: |
+      • Currency (coins) + Element 115 shards for cosmetics.
+      • Achievements (no‑brake win, slingshot chains, airtime).
+      • Save via ConfigFile/JSON.
+    purpose: "Give goals and long‑term replay value."
+    integration: "Hooks from scoring and finish events; UI shop later."
+    deliverables: ["scripts/Progression.gd", "save/savegame.json"]
+
+acceptance_criteria_initial_system:
+  - "Car gains speed solely from gravity projected onto the surface; no throttle."
+  - "Steering is responsive at speed, with visible lateral-grip damping."
+  - "Impacts with barriers bounce; velocity is reduced but not canceled."
+  - "G-Drive abilities work: dash (impulse), pull (corner slingshot), grip (temporary adhesion)."
+  - "Zero‑G/Gravity Fields can override gravity vector and magnitude."
+  - "Air-tricks register in midair and grant a landing speed bonus on perfect landings."
+  - "Checkpoints/respawn function reliably; lap and timer complete a race."
+
+post_plan_review_and_patches:
+  coverage_check:
+    physics_engine_layer: "Handled via Godot physics + custom _integrate_forces wrapper and determinism via TPS."
+    vehicle_physics_system: "scripts/CarBody.gd exposes tunables and ability hooks; can be refactored into a Resource later."
+    rigidbody_component: "Car.tscn root RigidBody3D is the single source of truth for motion."
+    gravity_handling: "Surface-projected gravity (g_parallel) + Area3D overrides for zero‑G and exotic fields."
+    recovery_and_reset: "Checkpoints + kill-plane respawn ensure flow during testing."
+    friction_vs_grip: "Materials + side-velocity damping create controllable slides without stalls."
+    timestep_sensitivity: "TPS=120; if targeting 60Hz, scale forces by delta inside _integrate_forces."
+  omissions_fixed:
+    - "Added explicit reset/respawn logic (Step 9)."
+    - "Documented materials to ensure bounce behavior is consistent (Step 4)."
+    - "Clarified order of forces each frame: gravity → grip/steer → abilities → damping."
+    - "Included acceptance criteria to validate the initial system end‑to‑end."

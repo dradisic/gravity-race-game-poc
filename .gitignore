@@ -1,0 +1,19 @@
+# Godot editor cache and import data
+.godot/
+.import/
+
+# Exported builds and temporary packaging output
+/export/
+/build/
+/bin/
+
+# OS-specific cruft
+.DS_Store
+Thumbs.db
+
+# IDE metadata (keep repo portable)
+.idea/
+.vscode/
+
+# Codex CLI artifacts
+.codex/
