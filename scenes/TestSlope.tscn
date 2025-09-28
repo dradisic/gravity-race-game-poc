@@ -1,4 +1,4 @@
-[gd_scene load_steps=20 format=3 uid="uid://b1ov6maija24i"]
+[gd_scene load_steps=22 format=3 uid="uid://b1ov6maija24i"]
 
 [ext_resource type="PackedScene" uid="uid://c5vnqj5uf4rrv" path="res://scenes/Car.tscn" id="1"]
 [ext_resource type="PhysicsMaterial" uid="uid://btwnibrr45m2c" path="res://materials/mat_road.tres" id="2"]
@@ -53,6 +53,12 @@ size = Vector3(40, 4, 4)
 [sub_resource type="BoxMesh" id="13"]
 size = Vector3(40, 4, 4)
 
+[sub_resource type="BoxShape3D" id="16"]
+size = Vector3(30, 2, 60)
+
+[sub_resource type="BoxMesh" id="17"]
+size = Vector3(30, 2, 60)
+
 [node name="TestSlope" type="Node3D"]
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
@@ -105,11 +111,22 @@ shape = SubResource("8")
 material_override = SubResource("3")
 mesh = SubResource("9")
 
+[node name="RunoutRamp" type="StaticBody3D" parent="Slope"]
+transform = Transform3D(-1, 0, 0, 0, 0.999527, -0.030753, 0, -0.030753, -0.999527, 0, -17.076933, -108.414809)
+physics_material_override = ExtResource("2")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Slope/RunoutRamp"]
+shape = SubResource("16")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Slope/RunoutRamp"]
+material_override = SubResource("3")
+mesh = SubResource("17")
+
 [node name="Car" parent="." instance=ExtResource("1")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 16, 70)
 
 [node name="CatchPlane" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -18, -160)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -17.5, -160)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="CatchPlane"]
 shape = SubResource("4")
@@ -175,3 +192,9 @@ modulate = Color(1, 1, 1, 0.75)
 offset_left = 16.0
 offset_top = 68.0
 text = "Press B to toggle handbrake"
+
+[node name="LapLabel" type="Label" parent="SpeedHUD"]
+anchors_preset = 10
+anchor_right = 1.0
+text = "Lap: 00:00.000"
+horizontal_alignment = 2
